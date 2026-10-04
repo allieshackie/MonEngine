@@ -193,19 +193,11 @@ bool Texture::_CreateSingleChannelTextureFromData(const LLGL::RenderSystemPtr& r
 
 void Texture::_CreateSampler(const LLGL::RenderSystemPtr& renderSystem)
 {
-	// Set sampler filters to have different effects
 	LLGL::SamplerDescriptor samplerDesc;
 	{
-		//samplerDesc.minFilter = LLGL::SamplerFilter::Linear;
-		//samplerDesc.magFilter = LLGL::SamplerFilter::Linear;
 		samplerDesc.addressModeU = LLGL::SamplerAddressMode::Repeat;
 		samplerDesc.addressModeV = LLGL::SamplerAddressMode::Repeat;
-		samplerDesc.maxAnisotropy = 8.0f;
-		samplerDesc.mipMapEnabled = true;
-		samplerDesc.minFilter = LLGL::SamplerFilter::Nearest;
-		samplerDesc.magFilter = LLGL::SamplerFilter::Nearest;
-		samplerDesc.minLOD = 4;
-		samplerDesc.maxLOD = 4;
+		samplerDesc.mipMapEnabled = false;
 	}
 	mSampler = renderSystem->CreateSampler(samplerDesc);
 }

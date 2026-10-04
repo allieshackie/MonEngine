@@ -122,6 +122,9 @@ MeshPipeline::MeshPipeline(const LLGL::RenderSystemPtr& renderSystem, const Reso
 		InitShader(renderSystem, vertexFormat, "mesh.vert", "mesh.frag");
 		LLGL::PipelineLayoutDescriptor layoutDesc;
 		{
+			LLGL::SamplerDescriptor colorMapSamplerDesc;
+			colorMapSamplerDesc.mipMapEnabled = false;
+
 			layoutDesc.heapBindings =
 			{
 				LLGL::BindingDescriptor{
@@ -157,7 +160,7 @@ MeshPipeline::MeshPipeline(const LLGL::RenderSystemPtr& renderSystem, const Reso
 			};
 			layoutDesc.staticSamplers = {
 				LLGL::StaticSamplerDescriptor{
-					"colorMapSampler", LLGL::StageFlags::FragmentStage, 3, LLGL::Parse("")
+					"colorMapSampler", LLGL::StageFlags::FragmentStage, 3, colorMapSamplerDesc
 				}
 			};
 		}
