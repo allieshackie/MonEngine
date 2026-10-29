@@ -17,10 +17,6 @@ public:
 	{
 	}
 
-	virtual void Render(std::weak_ptr<World> world)
-	{
-	}
-
 	virtual void RenderGUI(float dt, float fps)
 	{
 	}

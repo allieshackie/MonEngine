@@ -93,26 +93,26 @@ void Game::Run()
 		}
 		mInputHandler->Update();
 		mSystemManager->Update(deltaTime);
-
-		mWindowContext->BeginFrame(mRenderSystem->GetCommands());
 		if (world && !world->IsClosing())
 		{
 			world->Update();
-			mSystemManager->Render(world);
-
 		}
-		// Render GUI last so menus draw on top
-		mGUISystem->GUIStartFrame();
-		mGUISystem->RenderMenus();
-		mSystemManager->RenderGUI(deltaTime, fps);
-		mGUISystem->GUIEndFrame();
 
-		mWindowContext->EndFrame(mRenderSystem->GetCommands(), mRenderSystem->GetCommandQueue());
+		mWindowContext->Render(world);
+
+		mGUISystem->GUIStartFrame();
+		{
+			mGUISystem->RenderMenus();
+			mSystemManager->RenderGUI(deltaTime, fps);
+		}
+		mGUISystem->GUIEndFrame();
+		mWindowContext->Present();
 	}
 
 	mGUISystem->CloseGUI();
 	mResourceManager->Shutdown();
 	mSystemManager->Shutdown();
+	mRenderSystem->Shutdown();
 }
 
 Game::Game(const LLGL::Extent2D screenSize, const LLGL::UTF8String& title,
@@ -156,9 +156,10 @@ void Game::RegisterComponents()
 void Game::InitDependentSystems(const LLGL::Extent2D screenSize, const LLGL::UTF8String& title,
 	const LLGL::ColorRGBAf backgroundClearColor, bool transparent)
 {
-	mRenderSystem = mSystemManager->RegisterSystem<RenderSystem>();
+	mRenderSystem = std::make_shared<RenderSystem>();
 	mWindowContext = std::make_unique<WindowContext>(*mRenderSystem, screenSize, backgroundClearColor, title, transparent);
-	mRenderSystem->OnWindowCreated(*mResourceManager, *mEventPublisher);
+	mRenderSystem->OnWindowCreated(*mResourceManager, *mEventPublisher,
+		mWindowContext->GetSwapChain(), mWindowContext->GetResolution());
 	mGUISystem = std::make_shared<GUISystem>(*mWindowContext);
 	mInputContext = std::make_unique<InputContext>(*mInputHandler, *mGUISystem);
 	mWindowContext->AddEventListener(mInputContext);

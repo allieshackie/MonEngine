@@ -4,6 +4,7 @@
 #include <glm/gtc/matrix_transform.hpp> //translate, rotate, scale, perspective
 
 class RenderSystem;
+class World;
 
 class WindowContext
 {
@@ -19,13 +20,14 @@ public:
 	WindowContext(WindowContext&& other) noexcept = default;
 	WindowContext& operator=(WindowContext&& rhs) noexcept = default;
 
-	void BeginFrame(LLGL::CommandBuffer& commands) const;
-	void EndFrame(LLGL::CommandBuffer& commands, LLGL::CommandQueue& queue) const;
+	void Render(std::weak_ptr<World> world);
+	void Present();
 	bool ProcessEvents() const;
 
 	bool GetSurfaceNativeHandle(void* nativeHandle, std::size_t nativeHandleSize) const;
 	LLGL::Extent2D GetResolution() const;
 	LLGL::Window& GetSurface() const { return LLGL::CastTo<LLGL::Window>(mSwapChain->GetSurface());}
+	LLGL::RenderTarget& GetSwapChain() const { return *mSwapChain; }
 
 	void AddEventListener(const std::shared_ptr<LLGL::Window::EventListener>& eventListener);
 

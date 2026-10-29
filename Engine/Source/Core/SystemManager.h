@@ -29,11 +29,6 @@ public:
 		for (auto& sys : mSystems) sys->Update(dt);
 	}
 
-	void Render(std::weak_ptr<World> world) const
-	{
-		for (auto& sys : mSystems) sys->Render(world);
-	}
-
 	void RenderGUI(float dt, float fps) const
 	{
 		for (auto& sys : mSystems) sys->RenderGUI(dt, fps);

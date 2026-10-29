@@ -1,10 +1,11 @@
 #pragma once
 
 #include "Core/ISystem.h"
-#include "Graphics/Pipelines/ImmediatePipeline.h"
-#include "Graphics/Pipelines/MeshPipeline.h"
+#include "Pipelines/ImmediatePipeline.h"
+#include "Pipelines/MeshPipeline.h"
 #include "Pipelines/OverlayPipeline.h"
-#include "Graphics/Pipelines/TextPipeline.h"
+#include "Pipelines/RenderTargetPipeline.h"
+#include "Pipelines/TextPipeline.h"
 
 class Camera;
 class EventPublisher;
@@ -14,14 +15,15 @@ class World;
 
 struct OverlayElement;
 
-class RenderSystem : public ISystem
+class RenderSystem
 {
 public:
 	RenderSystem();
 
-	void Render(std::weak_ptr<World> world) override;
+	void Render(std::weak_ptr<World> world);
+	void RenderPostProcess(LLGL::Extent2D screenSize);
 
-	void Shutdown() override;
+	void Shutdown();
 
 	void LoadFont(const char* fontFileName) const;
 	void ClearOverlay() const;
@@ -43,6 +45,8 @@ public:
 	void RemoveText(uint32_t index);
 
 	const Shader& GetMeshShader() const { return mMeshPipeline->GetShader(); }
+	LLGL::RenderTarget& GetRenderTarget() { return *mRenderTarget; }
+	LLGL::Texture& GetRenderTargetTex() { return *mRenderTargetTex; }
 
 	Material& GetMaterial();
 	void UpdateLights();
@@ -58,9 +62,11 @@ public:
 	bool GetBackendNativeHandle(void* nativeHandle, std::size_t nativeHandleSize) const;
 	bool GetCommandBufferNativeHandle(void* nativeHandle, std::size_t nativeHandleSize) const;
 
-	void OnWindowCreated(ResourceManager& resourceManager, EventPublisher& eventPublisher);
+	void OnWindowCreated(ResourceManager& resourceManager, EventPublisher& eventPublisher, LLGL::RenderTarget& renderTarget, LLGL::Extent2D size);
+	void ResizeRenderTarget(LLGL::Extent2D size);
 
 private:
+	void _CreateRenderTarget();
 
 	LLGL::RenderSystemPtr mSystem; // Render system
 	LLGL::CommandBuffer* mCommands = nullptr; // Main command buffer
@@ -72,4 +78,11 @@ private:
 	std::unique_ptr<OverlayPipeline> mOverlayPipeline;
 	std::unique_ptr<ImmediatePipeline> mImmediatePipeline;
 	std::unique_ptr<TextPipeline> mTextPipeline;
+	std::unique_ptr<PostProcessPipeline> mPostProcessPipeline;
+
+	// Render Target
+	LLGL::RenderTarget* mRenderTarget = nullptr;
+	LLGL::Texture* mRenderTargetTex = nullptr;
+	LLGL::Texture* mRenderTargetDepthTex = nullptr;
+	LLGL::Extent2D mRenderTargetSize = {};
 };

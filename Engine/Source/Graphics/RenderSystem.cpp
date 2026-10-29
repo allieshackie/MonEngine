@@ -49,6 +49,11 @@ void RenderSystem::Render(std::weak_ptr<World> world)
 	mOverlayPipeline->Render(*mCommands, mOrthoProjection);
 }
 
+void RenderSystem::RenderPostProcess(LLGL::Extent2D screenSize)
+{
+	mPostProcessPipeline->Render(*mCommands, *mRenderTargetTex, screenSize);
+}
+
 void RenderSystem::Shutdown()
 {
 	mSystem->Release(*mCommands);
@@ -155,7 +160,7 @@ bool RenderSystem::GetCommandBufferNativeHandle(void* nativeHandle, std::size_t 
 	return mCommands->GetNativeHandle(nativeHandle, nativeHandleSize);
 }
 
-void RenderSystem::OnWindowCreated(ResourceManager& resourceManager, EventPublisher& eventPublisher)
+void RenderSystem::OnWindowCreated(ResourceManager& resourceManager, EventPublisher& eventPublisher, LLGL::RenderTarget& renderTarget, LLGL::Extent2D size)
 {
 	// Get command queue to record and submit command buffers
 	mCommandQueue = mSystem->GetCommandQueue();
@@ -164,4 +169,73 @@ void RenderSystem::OnWindowCreated(ResourceManager& resourceManager, EventPublis
 	mTextPipeline = std::make_unique<TextPipeline>(mSystem);
 	mMeshPipeline = std::make_unique<MeshPipeline>(mSystem, resourceManager, eventPublisher);
 	mOverlayPipeline = std::make_unique<OverlayPipeline>(mSystem);
+
+	ResizeRenderTarget(size);
+	mPostProcessPipeline = std::make_unique<PostProcessPipeline>(mSystem, renderTarget);
+}
+
+void RenderSystem::ResizeRenderTarget(LLGL::Extent2D size)
+{
+	if (size.width == 0 || size.height == 0 || (size.width == mRenderTargetSize.width && size.height == mRenderTargetSize.height))
+	{
+		return;
+	}
+
+	if (mRenderTarget != nullptr)
+	{
+		mSystem->Release(*mRenderTarget);
+		mSystem->Release(*mRenderTargetDepthTex);
+		mSystem->Release(*mRenderTargetTex);
+	}
+
+	mRenderTargetSize = size;
+	_CreateRenderTarget();
+}
+
+void RenderSystem::_CreateRenderTarget()
+{
+    const std::uint32_t samples = 8;
+
+    // Create empty render-target texture
+    mRenderTargetTex = mSystem->CreateTexture(LLGL::Texture2DDesc(LLGL::Format::RGBA8UNorm, mRenderTargetSize.width, mRenderTargetSize.height));
+	mRenderTargetTex->SetName("RenderTargetTex");
+
+    // Create depth texture
+    LLGL::TextureDescriptor depthTexDesc;
+    {
+        depthTexDesc.bindFlags = LLGL::BindFlags::DepthStencilAttachment;
+        depthTexDesc.format = LLGL::Format::D32Float;
+        depthTexDesc.extent.width = mRenderTargetSize.width;
+        depthTexDesc.extent.height = mRenderTargetSize.height;
+        depthTexDesc.mipLevels = 1;
+        depthTexDesc.samples = samples;
+        depthTexDesc.type = (depthTexDesc.samples > 1 ? LLGL::TextureType::Texture2DMS : LLGL::TextureType::Texture2D);
+        depthTexDesc.miscFlags = LLGL::MiscFlags::NoInitialData;
+    }
+    mRenderTargetDepthTex = mSystem->CreateTexture(depthTexDesc);
+	mRenderTargetDepthTex->SetName("RenderTargetDepthTex");
+
+    // Create render-target with multi-sampling
+    LLGL::RenderTargetDescriptor renderTargetDesc;
+    {
+        renderTargetDesc.resolution = mRenderTargetSize;
+        renderTargetDesc.samples = samples;
+
+        if (samples > 1)
+        {
+            // Render into multi-sampled texture (with same format), then resolve into our target texture
+            renderTargetDesc.colorAttachments[0] = mRenderTargetTex->GetFormat();
+            renderTargetDesc.resolveAttachments[0] = mRenderTargetTex;
+        }
+        else
+        {
+            // Render directly into target texture
+            renderTargetDesc.colorAttachments[0] = mRenderTargetTex;
+        }
+
+        renderTargetDesc.depthStencilAttachment = mRenderTargetDepthTex;
+    }
+
+    mRenderTarget = mSystem->CreateRenderTarget(renderTargetDesc);
+	mRenderTarget->SetName("RenderTarget");
 }

@@ -69,28 +69,34 @@ void WindowContext::SetBackgroundClearColor(const LLGL::ColorRGBAf color)
 	mBackgroundColor = color;
 }
 
-void WindowContext::BeginFrame(LLGL::CommandBuffer& commands) const
+void WindowContext::Render(std::weak_ptr<World> world)
 {
+	LLGL::CommandBuffer& commands = mSystem.GetCommands(); 
+	LLGL::CommandQueue& queue = mSystem.GetCommandQueue();
+
 	// Render Commands to Queue
 	commands.Begin();
 
-	// set viewport and scissor rectangle
-	commands.SetViewport(mSwapChain->GetResolution());
+	// Initial pass into the render target
+	commands.BeginRenderPass(mSystem.GetRenderTarget());
+	commands.Clear(LLGL::ClearFlags::ColorDepth, { mBackgroundColor.r, mBackgroundColor.g, mBackgroundColor.b, mBackgroundColor.a});
+	commands.SetViewport(mSystem.GetRenderTarget().GetResolution());
+	mSystem.Render(world);
+	commands.EndRenderPass();
 
 	commands.BeginRenderPass(*mSwapChain);
-	commands.Clear(LLGL::ClearFlags::ColorDepth, {
-		                 mBackgroundColor.r, mBackgroundColor.g, mBackgroundColor.b, mBackgroundColor.a
-	                 });
-}
-
-void WindowContext::EndFrame(LLGL::CommandBuffer& commands, LLGL::CommandQueue& queue) const
-{
+	commands.Clear(LLGL::ClearFlags::ColorDepth, { mBackgroundColor.r, mBackgroundColor.g, mBackgroundColor.b, mBackgroundColor.a});
+	mSystem.RenderPostProcess(mSwapChain->GetResolution());
 	commands.EndRenderPass();
 
 	commands.End();
 	queue.Submit(commands);
 
-	// Present results on screen
+	// The OpenGL GUI is drawn after this command buffer is submitted.
+}
+
+void WindowContext::Present()
+{
 	mSwapChain->Present();
 }
 
@@ -118,6 +124,7 @@ glm::vec3 WindowContext::NormalizedDeviceCoords(glm::vec3 vec) const
 void WindowContext::ResizeBuffers(const LLGL::Extent2D& size)
 {
 	mSwapChain->ResizeBuffers(size);
+	mSystem.ResizeRenderTarget(mSwapChain->GetResolution());
 	mViewportSizeChanged = true;
 }
 
