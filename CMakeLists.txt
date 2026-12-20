@@ -25,6 +25,12 @@ set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
 set(PROJ_TO_BUILD "engine" CACHE STRING "Application target to configure: engine, game, sandbox, or tests")
 set_property(CACHE PROJ_TO_BUILD PROPERTY STRINGS engine game sandbox tests)
 
+if(PROJ_TO_BUILD STREQUAL "game")
+    set(MONDEV_DEVELOPMENT_DATA_DIR "${PROJECT_SOURCE_DIR}/Game/Data")
+elseif(PROJ_TO_BUILD STREQUAL "sandbox")
+    set(MONDEV_DEVELOPMENT_DATA_DIR "${PROJECT_SOURCE_DIR}/Sandbox/Data")
+endif()
+
 # Only build the third-party targets used by MonDev.
 set(LLGL_BUILD_RENDERER_NULL OFF CACHE BOOL "" FORCE)
 set(LLGL_BUILD_RENDERER_DIRECT3D11 OFF CACHE BOOL "" FORCE)

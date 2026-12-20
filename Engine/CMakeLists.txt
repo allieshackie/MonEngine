@@ -23,16 +23,24 @@ target_include_directories(glad PUBLIC
 
 copy_runtime_data(Engine "${CMAKE_CURRENT_SOURCE_DIR}/Data" engine)
 
+set(app_data_dir "${CMAKE_BINARY_DIR}/Data")
+set(shader_data_dir "${CMAKE_BINARY_DIR}/Data")
+if(MONDEV_DEVELOPMENT_DATA_DIR)
+    # Debug builds read the same files that are open in the editor.
+    set(app_data_dir "$<IF:$<CONFIG:Debug>,${MONDEV_DEVELOPMENT_DATA_DIR},${app_data_dir}>")
+    set(shader_data_dir "$<IF:$<CONFIG:Debug>,${CMAKE_CURRENT_SOURCE_DIR}/Data,${shader_data_dir}>")
+endif()
+
 target_compile_features(Engine PUBLIC cxx_std_17)
 set_target_properties(Engine PROPERTIES CXX_EXTENSIONS OFF)
 target_compile_definitions(Engine PRIVATE
     GLM_ENABLE_EXPERIMENTAL
     LLGL_ENABLE_UTILITY
-    ASSETS_FOLDER="${CMAKE_BINARY_DIR}/Data/Assets/"
-    LEVELS_FOLDER="${CMAKE_BINARY_DIR}/Data/Levels/"
-    PREFABS_FOLDER="${CMAKE_BINARY_DIR}/Data/Prefabs/"
-    SHADERS_FOLDER="${CMAKE_BINARY_DIR}/Data/Shaders/"
-    SCRIPTS_FOLDER="${CMAKE_BINARY_DIR}/Data/Scripts/"
+    ASSETS_FOLDER="${app_data_dir}/Assets/"
+    LEVELS_FOLDER="${app_data_dir}/Levels/"
+    PREFABS_FOLDER="${app_data_dir}/Prefabs/"
+    SHADERS_FOLDER="${shader_data_dir}/Shaders/"
+    SCRIPTS_FOLDER="${app_data_dir}/Scripts/"
 )
 
 target_precompile_headers(

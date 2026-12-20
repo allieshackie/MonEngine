@@ -16,7 +16,7 @@
       "name": "game",
       "displayName": "Game",
       "inherits": "base",
-      "binaryDir": "${sourceDir}/Build/game",
+      "binaryDir": "${sourceDir}/Build/Game",
       "cacheVariables": {
         "PROJ_TO_BUILD": "game"
       }
@@ -25,7 +25,7 @@
       "name": "sandbox",
       "displayName": "Sandbox",
       "inherits": "base",
-      "binaryDir": "${sourceDir}/Build/sandbox",
+      "binaryDir": "${sourceDir}/Build/Sandbox",
       "cacheVariables": {
         "PROJ_TO_BUILD": "sandbox"
       }
@@ -34,7 +34,7 @@
       "name": "engine",
       "displayName": "Engine only",
       "inherits": "base",
-      "binaryDir": "${sourceDir}/Build/engine",
+      "binaryDir": "${sourceDir}/Build/Engine",
       "cacheVariables": {
         "PROJ_TO_BUILD": "engine"
       }
@@ -43,7 +43,7 @@
       "name": "tests",
       "displayName": "Unit tests",
       "inherits": "base",
-      "binaryDir": "${sourceDir}/Build/tests",
+      "binaryDir": "${sourceDir}/Build/Tests",
       "cacheVariables": {
         "PROJ_TO_BUILD": "tests"
       }

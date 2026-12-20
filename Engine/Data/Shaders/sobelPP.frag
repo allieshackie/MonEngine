@@ -7,7 +7,7 @@ uniform sampler2D screenTexture;
 
 void main() {
     // 1st value controls the thickness of the line, smaller = thinner
-	vec2 pixelSize = 0.5 / vec2(textureSize(screenTexture, 0));
+	vec2 pixelSize = 0.3 / vec2(textureSize(screenTexture, 0));
     vec4 sceneColor = texture(screenTexture, vTexCoord);
     vec2 offset[9] = vec2[](
         vec2(-pixelSize.x,  pixelSize.y), // top-left
