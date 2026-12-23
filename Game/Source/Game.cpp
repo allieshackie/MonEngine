@@ -34,7 +34,7 @@ int main()
 void Game::Run()
 {
 	mWindowContext->SetBackgroundClearColor({0.1f, 0.1f, 0.1f});
-	mRenderSystem->LoadFont("PixelLettersFull.ttf");
+	mResourceManager->LoadFont("PixelLettersFull.ttf");
 	mGUISystem->LoadGUITheme("DarkStyle");
 	ToggleEditorMode(true);
 
@@ -130,7 +130,7 @@ void Game::InitCoreSystems()
 {
 	mSystemManager = std::make_unique<SystemManager>();
 	mInputHandler = std::make_shared<InputHandler>();
-	mResourceManager = std::make_unique<ResourceManager>();
+	mRenderSystem = std::make_shared<RenderSystem>();
 	mEventPublisher = std::make_unique<EventPublisher>();
 	mPrefabRegistry = std::make_unique<PrefabRegistry>();
 }
@@ -156,7 +156,7 @@ void Game::RegisterComponents()
 void Game::InitDependentSystems(const LLGL::Extent2D screenSize, const LLGL::UTF8String& title,
 	const LLGL::ColorRGBAf backgroundClearColor, bool transparent)
 {
-	mRenderSystem = std::make_shared<RenderSystem>();
+	mResourceManager = std::make_unique<ResourceManager>(*mRenderSystem);
 	mWindowContext = std::make_unique<WindowContext>(*mRenderSystem, screenSize, backgroundClearColor, title, transparent);
 	mRenderSystem->OnWindowCreated(*mResourceManager, *mEventPublisher,
 		mWindowContext->GetSwapChain(), mWindowContext->GetResolution());
@@ -165,7 +165,6 @@ void Game::InitDependentSystems(const LLGL::Extent2D screenSize, const LLGL::UTF
 	mWindowContext->AddEventListener(mInputContext);
 	mSceneManager = std::make_unique<SceneManager>(*mPrefabRegistry, *mRenderSystem, *mResourceManager, *mEventPublisher);
 	mInputHandler->RegisterButtonUpHandler(LLGL::Key::Escape, [=]() { mRunning = false; });
-	mResourceManager->LoadAllResources(*mRenderSystem);
 }
 
 void Game::InitGameplaySystems()

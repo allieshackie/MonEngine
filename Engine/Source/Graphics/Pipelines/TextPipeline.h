@@ -2,6 +2,7 @@
 #include "PipelineBase.h"
 #include <glm/mat4x4.hpp>
 #include "Graphics/Core/Texture.h"
+#include "Graphics/Core/Font.h"
 
 struct GlyphInfo
 {
@@ -12,15 +13,15 @@ struct GlyphInfo
 	float mOffsetY = 0;
 };
 
+class ResourceManager;
+
 class TextPipeline : public PipelineBase
 {
 public:
-	TextPipeline(const LLGL::RenderSystemPtr& renderSystem);
+	TextPipeline(const LLGL::RenderSystemPtr& renderSystem, ResourceManager& resourceManager, const FontData& font);
 
 	void Render(LLGL::CommandBuffer& commandBuffer, const glm::mat4 pvMat);
 	void Release();
-
-	void LoadFont(const char* fontFile);
 
 	uint32_t AddText(const std::string& text, glm::vec2 pos, glm::vec2 scale, glm::vec4 color);
 	void UpdateText(uint32_t index, const std::string& text);
@@ -68,4 +69,7 @@ private:
 	guiSettings = {};
 
 	const LLGL::RenderSystemPtr& mRenderSystem;
+	ResourceManager& mResourceManager;
+
+	const FontData& mFont;
 };

@@ -24,7 +24,7 @@ struct Material
 class MeshPipeline : public PipelineBase
 {
 public:
-	MeshPipeline(const LLGL::RenderSystemPtr& renderSystem, const ResourceManager& resourceManager, EventPublisher& eventPublisher);
+	MeshPipeline(const LLGL::RenderSystemPtr& renderSystem, ResourceManager& resourceManager, EventPublisher& eventPublisher);
 
 	void Render(LLGL::CommandBuffer& commands, const glm::mat4 projection, std::weak_ptr<World> world);
 
@@ -97,5 +97,5 @@ private:
 	std::vector<Entity*> mQueuedLightEntities;
 
 	const LLGL::RenderSystemPtr& mRenderSystem;
-	const ResourceManager& mResourceManager;
+	ResourceManager& mResourceManager;
 };

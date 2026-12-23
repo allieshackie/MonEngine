@@ -1,6 +1,7 @@
 #include <LLGL/LLGL.h>
 #include "Core/World.h"
 #include "WindowContext.h"
+#include "Graphics/Core/ResourceManager.h"
 
 #include "RenderSystem.h"
 
@@ -27,11 +28,6 @@ RenderSystem::RenderSystem()
 	{
 		std::cerr << e.what() << std::endl;
 	}
-}
-
-void RenderSystem::LoadFont(const char* fontFileName) const
-{
-	mTextPipeline->LoadFont(fontFileName);
 }
 
 void RenderSystem::Render(std::weak_ptr<World> world)
@@ -166,7 +162,7 @@ void RenderSystem::OnWindowCreated(ResourceManager& resourceManager, EventPublis
 	mCommandQueue = mSystem->GetCommandQueue();
 
 	mImmediatePipeline = std::make_unique<ImmediatePipeline>(mSystem);
-	mTextPipeline = std::make_unique<TextPipeline>(mSystem);
+	mTextPipeline = std::make_unique<TextPipeline>(mSystem, resourceManager, resourceManager.GetFont());
 	mMeshPipeline = std::make_unique<MeshPipeline>(mSystem, resourceManager, eventPublisher);
 	mOverlayPipeline = std::make_unique<OverlayPipeline>(mSystem);
 

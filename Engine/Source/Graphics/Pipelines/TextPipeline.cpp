@@ -1,9 +1,3 @@
-#ifndef STB_TRUETYPE_IMPLEMENTATION
-#define STB_TRUETYPE_IMPLEMENTATION
-#include "Graphics/Util/stb_truetype.h"
-#endif
-#include <stb_image_write.h>
-
 #include <imgui.h>
 #include <iomanip>
 #include <LLGL/LLGL.h>
@@ -12,28 +6,21 @@
 
 #include "Core/Camera.h"
 #include "Core/SceneManager.h"
+#include "Graphics/Core/ResourceManager.h"
 #include "Graphics/Core/Shader.h"
 #include "Graphics/Core/Texture.h"
 #include "Util/FileSystem.h"
 
 #include "TextPipeline.h"
 
-struct FontData
-{
-	const uint32_t mSize = 40;
-	const uint32_t mAtlasWidth = 1024;
-	const uint32_t mAtlasHeight = 1024;
-	const uint32_t mFontOverSampleX = 1;
-	const uint32_t mFontOverSampleY = 1;
-	const uint32_t mFirstChar = ' ';
-	const uint32_t mCharCount = '~' - ' ' + 1;
-	std::unique_ptr<stbtt_packedchar[]> mCharInfo;
-} _font;
-
 void TextPipeline::Render(LLGL::CommandBuffer& commandBuffer, const glm::mat4 pvMat)
 {
-	if (mTexts.empty() || _font.mCharInfo == nullptr)
+	if (mTexts.empty() || mFont.mCharInfo == nullptr || mTextureAtlas == nullptr)
 	{
+		if (mTextureAtlas == nullptr && mResourceManager.IsFontLoaded())
+		{
+			mTextureAtlas = std::make_unique<Texture>(mRenderSystem, mResourceManager.GetFontAtlasData().data(), mFont.mAtlasWidth, mFont.mAtlasHeight, true);
+		}
 		return;
 	}
 
@@ -89,48 +76,6 @@ void TextPipeline::Render(LLGL::CommandBuffer& commandBuffer, const glm::mat4 pv
 
 	// Single draw call for all text
 	commandBuffer.DrawIndexed(static_cast<uint32_t>(mBatchIndices.size()), 0);
-}
-
-void TextPipeline::LoadFont(const char* fontFile)
-{
-	const std::string fontPath = "Fonts/";
-	std::string fullPath = ASSETS_FOLDER + fontPath;
-	fullPath.append(fontFile);
-
-	ImGuiIO& io = ImGui::GetIO();
-	io.Fonts->AddFontFromFileTTF(fullPath.c_str(), _font.mSize);
-
-	auto fontData = FileSystem::ReadBytes(fullPath);
-	if (fontData.empty())
-	{
-		LLGL::Log::Errorf("Failed to read font: %s\n", fullPath.c_str());
-		return;
-	}
-	std::vector<uint8_t> atlasData(_font.mAtlasWidth * _font.mAtlasHeight);
-
-	_font.mCharInfo = std::make_unique<stbtt_packedchar[]>(_font.mCharCount);
-
-	stbtt_pack_context context;
-	if (!stbtt_PackBegin(&context, atlasData.data(), _font.mAtlasWidth, _font.mAtlasHeight, 0, 1, nullptr))
-	{
-		// Failed to initialize font
-		assert(false);
-		return;
-	}
-
-	stbtt_PackSetOversampling(&context, _font.mFontOverSampleX, _font.mFontOverSampleY);
-	if (!stbtt_PackFontRange(&context, fontData.data(), 0, _font.mSize, _font.mFirstChar, _font.mCharCount,
-		_font.mCharInfo.get()))
-	{
-		// Failed to pack font
-		assert(false);
-		return;
-	}
-
-	stbtt_PackEnd(&context);
-
-	mTextureAtlas = std::make_unique<Texture>(mRenderSystem, atlasData.data(), _font.mAtlasWidth,
-		_font.mAtlasHeight, true);
 }
 
 uint32_t TextPipeline::AddText(const std::string& text, glm::vec2 pos, glm::vec2 scale, glm::vec4 color)
@@ -257,18 +202,18 @@ void TextPipeline::_RebuildBatch()
 		entry.indexCount = 0;
 
 		float offsetX = 0.0f;
-		float offsetY = static_cast<float>(_font.mSize) / 2.0f;
+		float offsetY = static_cast<float>(mFont.mSize) / 2.0f;
 
 		for (const unsigned char c : entry.text)
 		{
 			if (c == '\n')
 			{
 				offsetX = 0.0f;
-				offsetY += static_cast<float>(_font.mSize);
+			offsetY += static_cast<float>(mFont.mSize);
 				continue;
 			}
 
-			const uint32_t character = (c >= _font.mFirstChar && c < _font.mFirstChar + _font.mCharCount)
+			const uint32_t character = (c >= mFont.mFirstChar && c < mFont.mFirstChar + mFont.mCharCount)
 				? c
 				: static_cast<uint32_t>('?');
 			const auto glyphInfo = _GenerateGlyphInfo(character, offsetX, offsetY);
@@ -308,14 +253,14 @@ void TextPipeline::_RebuildBatch()
 
 GlyphInfo TextPipeline::_GenerateGlyphInfo(uint32_t character, float offsetX, float offsetY)
 {
-	if (character < _font.mFirstChar || character >= _font.mFirstChar + _font.mCharCount)
+	if (character < mFont.mFirstChar || character >= mFont.mFirstChar + mFont.mCharCount)
 	{
 		character = '?';
 	}
 	stbtt_aligned_quad quad;
 
-	stbtt_GetPackedQuad(_font.mCharInfo.get(), _font.mAtlasWidth, _font.mAtlasHeight,
-	                    character - _font.mFirstChar, &offsetX, &offsetY, &quad, 1);
+	stbtt_GetPackedQuad(mFont.mCharInfo.get(), mFont.mAtlasWidth, mFont.mAtlasHeight,
+		character - mFont.mFirstChar, &offsetX, &offsetY, &quad, 1);
 	const auto xMin = quad.x0;
 	const auto xMax = quad.x1;
 	const auto yMin = quad.y1;
@@ -338,7 +283,8 @@ GlyphInfo TextPipeline::_GenerateGlyphInfo(uint32_t character, float offsetX, fl
 	return info;
 }
 
-TextPipeline::TextPipeline(const LLGL::RenderSystemPtr& renderSystem) : PipelineBase(), mRenderSystem(renderSystem)
+TextPipeline::TextPipeline(const LLGL::RenderSystemPtr& renderSystem, ResourceManager& resourceManager, const FontData& font)
+	: PipelineBase(), mRenderSystem(renderSystem), mResourceManager(resourceManager), mFont(font)
 {
 	// Initialization
 	{

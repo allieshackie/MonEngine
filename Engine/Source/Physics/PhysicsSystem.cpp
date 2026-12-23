@@ -218,7 +218,7 @@ void PhysicsSystem::_RegisterCollider(entt::entity entityId, Entity* entity)
 	const auto physics = entity->TryGetComponent<PhysicsComponent>();
 	const auto& position = transform.mPosition;
 	const auto& size = transform.mSize;
-	const auto& model = mResourceManager.GetModelFromId(mesh.mModelPath);
+	const auto& model = mResourceManager.GetModel(mesh.mModelPath);
 	glm::vec3 worldBounds = model.CalculateWorldBounds(size) + collider.mSize;
 	glm::vec3 halfExtents = worldBounds * 0.5f;
 	glm::vec3 modelCenter = (model.GetMaxBounds() + model.GetMinBounds()) * 0.5f;

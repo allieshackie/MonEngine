@@ -2,35 +2,24 @@
 #include <glm/gtc/type_ptr.hpp>
 #include <filesystem>
 #include <stb_image.h>
+#include <imgui.h>
 
 #include "Graphics/RenderSystem.h"
 #include "Graphics/Core/Node.h"
 #include "Util/gltfHelpers.h"
+#include "Util/FileSystem.h"
 
 #include "ResourceManager.h"
 
-void ResourceManager::LoadAllResources(const RenderSystem& renderSystem)
+// Must be included here to define macros properly
+#define STB_TRUETYPE_IMPLEMENTATION
+#include "Graphics/Util/stb_truetype.h"
+
+ResourceManager::ResourceManager(RenderSystem& renderSystem) : mRenderSystem(renderSystem) 
 {
-	if (mTextures.empty())
-	{
-		// Default texture for fallback
-		const unsigned char whitePixel[] = {255, 255, 255, 255};
-		mTextures.push_back(std::make_unique<Texture>(renderSystem.GetSystem(), whitePixel, 1, 1));
-		textureNum = 1;
-	}
-	_LoadAllModels(renderSystem);
-	InitModelVertexBuffers(renderSystem);
 }
 
-void ResourceManager::InitModelVertexBuffers(const RenderSystem& renderSystem) const
-{
-	for (auto& model : mModels)
-	{
-		model->InitializeBuffers(renderSystem);
-	}
-}
-
-LLGL::Texture& ResourceManager::GetTexture(int textureId) const
+LLGL::Texture& ResourceManager::GetTexture(int textureId)
 {
 	if (mTextures.empty())
 	{
@@ -43,7 +32,7 @@ LLGL::Texture& ResourceManager::GetTexture(int textureId) const
 	return mTextures[textureId]->GetTextureData();
 }
 
-LLGL::Sampler& ResourceManager::GetSampler(int textureId) const
+LLGL::Sampler& ResourceManager::GetSampler(int textureId)
 {
 	if (mTextures.empty())
 	{
@@ -54,17 +43,6 @@ LLGL::Sampler& ResourceManager::GetSampler(int textureId) const
 		return mTextures[0]->GetSamplerData();
 	}
 	return mTextures[textureId]->GetSamplerData();
-}
-
-Model& ResourceManager::GetModelFromId(const std::string& modelName) const
-{
-	const auto it = mModelIds.find(modelName);
-	if (it != mModelIds.end())
-	{
-		return *mModels[it->second];
-	}
-
-	return *mModels[0];
 }
 
 // Simple helper function to load an image into a OpenGL texture with common settings
@@ -106,30 +84,6 @@ bool ResourceManager::CreateSimpleOpenGLTexture(const std::string& filename, GLu
 	return true;
 }
 
-std::vector<std::vector<float>> ResourceManager::CreateHeightMap(const std::string& fileName)
-{
-	// Load from file
-	int image_width, image_height = 0;
-	const std::string fullPath = ASSETS_FOLDER + fileName;
-	unsigned char* image_data = stbi_load(fullPath.c_str(), &image_width, &image_height, nullptr, 4);
-	if (image_data == nullptr)
-	{
-		return {};
-	}
-	std::vector<std::vector<float>> heightMap(image_width, std::vector<float>(image_height));
-	for (int i = 0; i < image_width; i++) 
-	{
-		for (int j = 0; j < image_height; j++)
-		{
-			heightMap[i][j] = image_data[(j * image_width + i) * 4] / 255.0f;
-		}
-	}
-
-	stbi_image_free(image_data);
-
-	return heightMap;
-}
-
 void ResourceManager::Shutdown()
 {
 	mModels.clear();
@@ -137,42 +91,17 @@ void ResourceManager::Shutdown()
 
 	mTextures.clear();
 	mTextureIds.clear();
-	textureNum = 0;
+	mTextureNum = 0;
 }
 
-int ResourceManager::_LoadNewTexture(const RenderSystem& renderSystem, const tinygltf::Image& image)
+int ResourceManager::_LoadTexture(const tinygltf::Image& image)
 {
-	mTextures.push_back(std::make_unique<Texture>(renderSystem.GetSystem(), image));
-	mTextureIds[image.name] = textureNum++;
+	mTextures.push_back(std::make_unique<Texture>(mRenderSystem.GetSystem(), image));
+	mTextureIds[image.name] = mTextureNum++;
 	return mTextureIds[image.name];
 }
 
-void ResourceManager::_LoadAllModels(const RenderSystem& renderSystem)
-{
-	int modelId = 0;
-	std::string modelPath = "Objects/";
-	std::string path = ASSETS_FOLDER + modelPath;
-	for (const auto& entry : std::filesystem::directory_iterator(path))
-	{
-		auto fullPath = entry.path().string();
-		if (fullPath.find(".gltf") != std::string::npos)
-		{
-			_LoadModel(renderSystem, fullPath, modelId);
-
-			const size_t pos = fullPath.find(path);
-
-			// Check if the substring was found
-			if (pos != std::string::npos)
-			{
-				// Erase the substring from the original string
-				fullPath.erase(pos, std::strlen(path.c_str()));
-			}
-			mModelIds[entry.path().filename().string()] = modelId++;
-		}
-	}
-}
-
-void ResourceManager::_LoadModel(const RenderSystem& renderSystem, const std::string& fullPath, int modelId)
+void ResourceManager::_LoadModel(const std::string& fullPath, int modelId)
 {
 	tinygltf::TinyGLTF gltf_ctx;
 	std::string err;
@@ -210,7 +139,7 @@ void ResourceManager::_LoadModel(const RenderSystem& renderSystem, const std::st
 
 		if (node.mesh != -1)
 		{
-			newModel->AddMesh(_ProcessMesh(renderSystem, model, node.mesh));
+			newModel->AddMesh(_ProcessMesh(model, node.mesh));
 			newNode->mMeshIndex = meshIndex++;
 		}
 
@@ -236,11 +165,12 @@ void ResourceManager::_LoadModel(const RenderSystem& renderSystem, const std::st
 	newModel->SetMinBounds(globalMin);
 	newModel->SetMaxBounds(globalMax);
 
+	newModel->InitializeBuffers(mRenderSystem);
+
 	mModels.push_back(std::move(newModel));
 }
 
-std::unique_ptr<MeshData> ResourceManager::_ProcessMesh(const RenderSystem& renderSystem, const tinygltf::Model& model,
-                                        int meshIndex)
+std::unique_ptr<MeshData> ResourceManager::_ProcessMesh(const tinygltf::Model& model, int meshIndex)
 {
 	const auto& mesh = model.meshes[meshIndex];
 
@@ -387,7 +317,7 @@ std::unique_ptr<MeshData> ResourceManager::_ProcessMesh(const RenderSystem& rend
 				if (imageIndex >= 0 && imageIndex < model.images.size())
 				{
 					const auto& image = model.images[imageIndex];
-					meshData->mTextureId = _LoadNewTexture(renderSystem, image);
+					meshData->mTextureId = _LoadTexture(image);
 				}
 			}
 		}
@@ -523,4 +453,75 @@ void ResourceManager::_ProcessAnimations(const tinygltf::Model& model, Model& ne
 			newModel.AddAnimation(std::move(modelAnim));
 		}
 	}
+}
+
+void ResourceManager::LoadFont(const char* fontFile)
+{
+	const std::string fontPath = "Fonts/";
+	std::string fullPath = ASSETS_FOLDER + fontPath;
+	fullPath.append(fontFile);
+
+	ImGuiIO& io = ImGui::GetIO();
+	io.Fonts->AddFontFromFileTTF(fullPath.c_str(), mFont.mSize);
+
+	auto fontData = FileSystem::ReadBytes(fullPath);
+	if (fontData.empty())
+	{
+		LLGL::Log::Errorf("Failed to read font: %s\n", fullPath.c_str());
+		return;
+	}
+
+	mFontAtlasData = std::vector<uint8_t>(mFont.mAtlasWidth * mFont.mAtlasHeight);
+
+	mFont.mCharInfo = std::make_unique<stbtt_packedchar[]>(mFont.mCharCount);
+
+	stbtt_pack_context context;
+	if (!stbtt_PackBegin(&context, mFontAtlasData.data(), mFont.mAtlasWidth, mFont.mAtlasHeight, 0, 1, nullptr))
+	{
+		// Failed to initialize font
+		assert(false);
+		return;
+	}
+
+	stbtt_PackSetOversampling(&context, mFont.mFontOverSampleX, mFont.mFontOverSampleY);
+	if (!stbtt_PackFontRange(&context, fontData.data(), 0, mFont.mSize, mFont.mFirstChar, mFont.mCharCount, mFont.mCharInfo.get()))
+	{
+		// Failed to pack font
+		assert(false);
+		return;
+	}
+
+	stbtt_PackEnd(&context);
+
+	mFontLoaded = true;
+}
+
+Model& ResourceManager::GetModel(const std::string& modelName)
+{
+	const auto it = mModelIds.find(modelName);
+	if (it != mModelIds.end())
+	{
+		return *mModels[it->second];
+	}
+
+	// If we can't find model in existing list, then load
+	std::string modelPath = "Objects/";
+	std::string path = ASSETS_FOLDER + modelPath + modelName;
+	size_t modelIndex = mModelIds.size();
+	if (path.find(".gltf") != std::string::npos)
+	{
+		_LoadModel(path, modelIndex);
+
+		const size_t pos = path.find(path);
+
+		// Check if the substring was found
+		if (pos != std::string::npos)
+		{
+			// Erase the substring from the original string
+			path.erase(pos, std::strlen(path.c_str()));
+		}
+		mModelIds[modelName] = modelIndex;
+	}
+
+	return *mModels[modelIndex];
 }

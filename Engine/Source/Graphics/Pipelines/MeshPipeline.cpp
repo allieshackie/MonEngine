@@ -30,7 +30,7 @@ void MeshPipeline::Render(LLGL::CommandBuffer& commands, const glm::mat4 project
 	meshView.each([this, &commands, &worldPtr](
 		const TransformComponent& transform, const ModelComponent& modelComponent)
 		{
-			const auto& model = mResourceManager.GetModelFromId(modelComponent.mModelPath);
+			const auto& model = mResourceManager.GetModel(modelComponent.mModelPath);
 
 			_RenderNode(commands, model, model.GetRootSceneIndex(), transform, modelComponent, worldPtr);
 		});
@@ -102,7 +102,7 @@ void MeshPipeline::SetPipeline(LLGL::CommandBuffer& commands) const
 	commands.SetPipelineState(*mPipeline);
 }
 
-MeshPipeline::MeshPipeline(const LLGL::RenderSystemPtr& renderSystem, const ResourceManager& resourceManager, EventPublisher& eventPublisher)
+MeshPipeline::MeshPipeline(const LLGL::RenderSystemPtr& renderSystem, ResourceManager& resourceManager, EventPublisher& eventPublisher)
 	: PipelineBase(), mRenderSystem(renderSystem), mResourceManager(resourceManager)
 {
 	// Initialization

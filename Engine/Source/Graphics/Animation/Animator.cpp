@@ -38,7 +38,7 @@ void AnimatorSystem::Update(float dt)
 
 		meshView.each([this, &dt](AnimationComponent& anim, ModelComponent& mesh)
 		{
-			auto& model = mResourceManager.GetModelFromId(mesh.mModelPath);
+			auto& model = mResourceManager.GetModel(mesh.mModelPath);
 			_UpdateAnimation(dt, model, anim, mesh);
 		});
 	}
@@ -306,7 +306,7 @@ void AnimatorSystem::_ApplyBlendTime(const AnimationComponent& animComp)
 void AnimatorSystem::_SetJointMatrixCount(Entity* entity) const
 {
 	auto& mesh = entity->GetComponent<ModelComponent>();
-	const auto& model = mResourceManager.GetModelFromId(mesh.mModelPath);
+	const auto& model = mResourceManager.GetModel(mesh.mModelPath);
 
 	if (model.GetNumJoints() > 0)
 	{
