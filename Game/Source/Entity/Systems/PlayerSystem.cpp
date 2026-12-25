@@ -100,9 +100,18 @@ void PlayerSystem::SpawnPlayer(Entity* entity)
 		});
 
 		// Jump
-		HandlerId jumpHandler = inputHandler->RegisterButtonDownHandler(LLGL::Key::Space, [&player]()
+		HandlerId jumpDownHandler = inputHandler->RegisterButtonDownHandler(LLGL::Key::Space, [&player]()
 		{
-			player.mMovementInput |= MovementInput::Jump;
+			if (!player.mJumpHeld)
+			{
+				player.mMovementInput |= MovementInput::Jump;
+				player.mJumpHeld = true;
+			}
+		});
+		HandlerId jumpUpHandler = inputHandler->RegisterButtonUpHandler(LLGL::Key::Space, [&player]()
+		{
+			player.mJumpHeld = false;
+			player.mJumpReleased = true;
 		});
 
 		mHandlers.push_back(wDownHandler);
@@ -113,6 +122,7 @@ void PlayerSystem::SpawnPlayer(Entity* entity)
 		mHandlers.push_back(aUpHandler);
 		mHandlers.push_back(dDownHandler);
 		mHandlers.push_back(dUpHandler);
-		mHandlers.push_back(jumpHandler);
+		mHandlers.push_back(jumpDownHandler);
+		mHandlers.push_back(jumpUpHandler);
 	}
 }

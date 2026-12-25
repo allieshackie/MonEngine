@@ -1,5 +1,6 @@
 #pragma once
 #include <unordered_set>
+#include <vector>
 #include <bullet/btBulletDynamicsCommon.h>
 #include <bullet/BulletDynamics/ConstraintSolver/btSequentialImpulseConstraintSolver.h>
 #include <bullet/BulletSoftBody/btSoftBodyRigidBodyCollisionConfiguration.h>
@@ -40,6 +41,7 @@ public:
 
 	btRigidBody* GetRigidbody(entt::entity entityId);
 	bool Raycast(btVector3 start, btVector3 end);
+	std::vector<btVector3> GetContactNormals(const btRigidBody& body) const;
 
 	void Flush();
 

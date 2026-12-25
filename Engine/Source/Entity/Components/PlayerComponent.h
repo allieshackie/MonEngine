@@ -15,6 +15,9 @@ enum MovementInput
 struct PlayerComponent
 {
 	int mMovementInput = MovementInput::None;
+	bool mJumpHeld = false;
+	bool mJumpReleased = false;
+	bool mJumpRising = false;
 
 	template <class Archive>
 	void serialize(Archive& archive)

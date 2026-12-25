@@ -131,6 +131,47 @@ bool PhysicsSystem::Raycast(btVector3 start, btVector3 end)
 	return rayCallback.hasHit();
 }
 
+std::vector<btVector3> PhysicsSystem::GetContactNormals(const btRigidBody& body) const
+{
+	constexpr btScalar kContactTolerance = 0.05f;
+	std::vector<btVector3> normals;
+
+	for (int i = 0; i < mCollisionDispatcher->getNumManifolds(); ++i)
+	{
+		const auto* manifold = mCollisionDispatcher->getManifoldByIndexInternal(i);
+		const auto* bodyA = manifold->getBody0();
+		const auto* bodyB = manifold->getBody1();
+		const bool bodyIsA = bodyA == &body;
+		const bool bodyIsB = bodyB == &body;
+		if (!bodyIsA && !bodyIsB)
+		{
+			continue;
+		}
+
+		if (!bodyA->hasContactResponse() || !bodyB->hasContactResponse())
+		{
+			continue;
+		}
+
+		for (int j = 0; j < manifold->getNumContacts(); ++j)
+		{
+			const auto& contact = manifold->getContactPoint(j);
+			if (contact.getDistance() <= kContactTolerance)
+			{
+				btVector3 normal = contact.m_normalWorldOnB;
+				// Normal points from body B toward body A
+				if (!bodyIsA)
+				{
+					normal = -normal;
+				}
+				normals.push_back(normal);
+			}
+		}
+	}
+
+	return normals;
+}
+
 void PhysicsSystem::Flush()
 {
 	for (auto& [entity, obj] : mPhysicsObjects)

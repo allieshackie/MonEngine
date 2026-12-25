@@ -10,6 +10,7 @@ class MovementSystem : public ISystem
 public:
 	MovementSystem(PhysicsSystem& physicsSystem, EventPublisher& eventPublisher);
 
+	void FixedUpdate(float dt) override;
 	void Update(float dt) override;
 
 private:

@@ -1,6 +1,5 @@
 #include <glm/geometric.hpp>
 #include <glm/vec3.hpp>
-#include "BulletCollision/CollisionDispatch/btCollisionWorld.h"
 
 #include "Core/Camera.h"
 #include "Core/World.h"
@@ -16,6 +15,50 @@
 glm::vec3 rotateAxis(0.0f, 1.0f, 0.0f);
 float speed = 5.0f;
 
+namespace
+{
+	constexpr btScalar kJumpSpeed = 12.5f;
+	constexpr btScalar kJumpReleaseSpeed = 4.5f;
+	constexpr btScalar kRiseGravity = 20.0f;
+	constexpr btScalar kFallGravity = 40.0f;
+	constexpr btScalar kMinGroundNormalY = 0.5f;
+}
+
+static bool _HasGroundContact(const btRigidBody& body, const PhysicsSystem& physicsSystem)
+{
+	const auto normals = physicsSystem.GetContactNormals(body);
+	for (const auto& normal : normals)
+	{
+		if (normal.y() >= kMinGroundNormalY)
+		{
+			return true;
+		}
+	}
+
+	return false;
+}
+
+static btVector3 _ClipWallMovement(btVector3 movement, const std::vector<btVector3>& normals)
+{
+	for (const auto& normal : normals)
+	{
+		if (btFabs(normal.y()) >= kMinGroundNormalY)
+		{
+			continue;
+		}
+
+		// Pushing into a wall every frame lets contact friction cancel gravity.
+		const btVector3 wallNormal(normal.x(), 0, normal.z());
+		const btScalar intoWall = movement.dot(wallNormal);
+		if (intoWall < 0.0f)
+		{
+			movement -= wallNormal * (intoWall / wallNormal.length2());
+		}
+	}
+
+	return movement;
+}
+
 MovementSystem::MovementSystem(PhysicsSystem& physicsSystem, EventPublisher& eventPublisher)
 	: mPhysicsSystem(physicsSystem)
 {
@@ -24,6 +67,45 @@ MovementSystem::MovementSystem(PhysicsSystem& physicsSystem, EventPublisher& eve
 			mWorld = world;
 		}
 	);
+}
+
+void MovementSystem::FixedUpdate(float)
+{
+	if (const auto world = mWorld.lock())
+	{
+		const auto playerView = world->GetRegistry().view<PlayerComponent, PhysicsComponent, CollisionComponent>();
+		playerView.each([this](entt::entity entityId, auto& player, const auto&, const auto&)
+		{
+			auto* body = mPhysicsSystem.GetRigidbody(entityId);
+			if (!body || body->isStaticOrKinematicObject())
+			{
+				return;
+			}
+
+			btVector3 velocity = body->getLinearVelocity();
+			const bool jumpPressed = (player.mMovementInput & MovementInput::Jump) != 0;
+			player.mMovementInput &= ~MovementInput::Jump;
+
+			if (jumpPressed && !player.mJumpRising && _HasGroundContact(*body, mPhysicsSystem))
+			{
+				velocity.setY(kJumpSpeed);
+				body->activate(true);
+				body->setLinearVelocity(velocity);
+				player.mJumpRising = true;
+			}
+
+			if (player.mJumpRising && player.mJumpReleased && velocity.y() > kJumpReleaseSpeed)
+			{
+				velocity.setY(kJumpReleaseSpeed);
+				body->setLinearVelocity(velocity);
+			}
+			player.mJumpReleased = false;
+			player.mJumpRising = player.mJumpRising && velocity.y() > 0.0f;
+
+			const btScalar gravity = velocity.y() > 0.0f ? kRiseGravity : kFallGravity;
+			body->setGravity(btVector3(0, -gravity, 0));
+		});
+	}
 }
 
 void MovementSystem::Update(float dt)
@@ -35,37 +117,12 @@ void MovementSystem::Update(float dt)
 		playerView.each(
 			[=](entt::entity entityId, auto& player, auto& anim, auto& physics, const auto& collider, auto& transform)
 			{
-				_ApplyJump(entityId, player, mPhysicsSystem);
 				_ApplyVelocityFromDirection(player, physics, world->GetCamera());
 				_ApplyMovementForce(entityId, mPhysicsSystem, physics, transform);
 				_UpdateMovementAnim(anim, physics);
 
 				transform.mRotation = glm::slerp(transform.mRotation, transform.mQueuedRotation, 10.0f * dt);
 			});
-	}
-}
-
-static void _ApplyJump(entt::entity entityId, PlayerComponent& player, PhysicsSystem& physicsSystem)
-{
-	if (!(player.mMovementInput & MovementInput::Jump))
-	{
-		return;
-	}
-
-	// Consume the input immediately so it only fires once per press
-	player.mMovementInput &= ~MovementInput::Jump;
-	// Check if player is on the ground (no double jumping yet)
-	auto rigidBody = physicsSystem.GetRigidbody(entityId);
-	if (rigidBody)
-	{
-		btVector3 start = rigidBody->getWorldTransform().getOrigin();
-		btVector3 end = start - btVector3(0, 3.0, 0);
-
-		if (physicsSystem.Raycast(start,end))
-		{
-			auto upwardImpulse = btVector3(0, 10.0f, 0);
-			rigidBody->applyCentralImpulse(upwardImpulse);
-		}
 	}
 }
 
@@ -116,9 +173,9 @@ static void _ApplyMovementForce(entt::entity entityId, PhysicsSystem& physicsSys
 		float angle = atan2(-flatDir.x, -flatDir.z); // stays in radians
 		transform.mQueuedRotation = glm::angleAxis(angle, glm::vec3(0.0f, 1.0f, 0.0f));
 		
-		// Actually move in direction
-		btVector3 currentVel = rigidBody->getLinearVelocity();
-		btVector3 moveVelocity(physics.mVelocity.x * speed, currentVel.y(), physics.mVelocity.z * speed);
+		btVector3 moveVelocity(moveDir.x * speed, 0, moveDir.z * speed);
+		moveVelocity = _ClipWallMovement(moveVelocity, physicsSystem.GetContactNormals(*rigidBody));
+		moveVelocity.setY(rigidBody->getLinearVelocity().y());
 		rigidBody->activate(true);
 		rigidBody->setLinearVelocity(moveVelocity);
 	}
