@@ -1,4 +1,5 @@
 #pragma once
+#include <glm/gtc/quaternion.hpp>
 #include <glm/vec3.hpp>
 #include <bullet/LinearMath/btQuaternion.h>
 #include "Util/SerialUtil.h"
@@ -14,8 +15,20 @@ struct TransformComponent
 	template <class Archive>
 	void serialize(Archive& archive)
 	{
-		archive(cereal::make_nvp("position", mPosition),
-		        cereal::make_nvp("size", mSize));
+		archive(cereal::make_nvp("position", mPosition));
+		glm::vec3 rotationDegrees = GetEulerAngles();
+		if constexpr (Archive::is_loading::value)
+		{
+			if (cereal::make_optional_nvp(archive, "rotation_degrees", rotationDegrees))
+			{
+				SetEulerAngles(rotationDegrees);
+			}
+		}
+		else
+		{
+			cereal::make_optional_nvp(archive, "rotation_degrees", rotationDegrees);
+		}
+		archive(cereal::make_nvp("size", mSize));
 	}
 
 	glm::vec3 GetEulerAngles() const {
@@ -23,7 +36,8 @@ struct TransformComponent
 	}
 
 	void SetEulerAngles(const glm::vec3& degrees) {
-		mRotation = glm::quat(glm::radians(degrees));
+		mRotation = glm::normalize(glm::quat(glm::radians(degrees)));
+		mQueuedRotation = mRotation;
 	}
 	
 	btQuaternion ToBulletQuat() const { return btQuaternion(mRotation.x, mRotation.y, mRotation.z, mRotation.w); }

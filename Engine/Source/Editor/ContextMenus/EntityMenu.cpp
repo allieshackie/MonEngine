@@ -1,3 +1,6 @@
+#include <cmath>
+#include <glm/gtc/type_ptr.hpp>
+
 #include "Input/InputHandler.h"
 #include "Core/World.h"
 #include "Entity/Components/TransformComponent.h"
@@ -53,9 +56,7 @@ EntityMenu::~EntityMenu()
 
 void EntityMenu::Render(RenderSystem& renderSystem)
 {
-	ImGui::SeparatorText("Select Entity");
 	RenderEntitySelection();
-	ImGui::SeparatorText("Entity Transforms");
 	RenderSelectedEntityMenu(renderSystem);
 
 	if (mQueuedClick)
@@ -94,53 +95,55 @@ void EntityMenu::RenderSelectedEntityMenu(RenderSystem& renderSystem)
 		return;
 	}
 
-	auto entity = sharedWorld->GetEntityForId(mSelectedEntity);
-	auto transform = entity->TryGetComponent<TransformComponent>();
-	if (transform)
+	auto* transform = sharedWorld->GetRegistry().try_get<TransformComponent>(mSelectedEntity);
+	if (transform == nullptr)
 	{
-		ImGui::Text("Position: ");
-		if (ImGui::DragFloat("PositionX", &transform->mPosition.x, 0.1f, -100.0f, 100.0f)) 
-		{
-			renderSystem.UpdateLights();
-		}
-		if (ImGui::DragFloat("PositionY", &transform->mPosition.y, 0.1f, -100.0f, 100.0f))
-		{
-			renderSystem.UpdateLights();
-		}
-		if (ImGui::DragFloat("PositionZ", &transform->mPosition.z, 0.1f, -100.0f, 100.0f))
-		{
-			renderSystem.UpdateLights();
-		}
-		ImGui::NewLine();
+		return;
+	}
 
-		ImGui::Text("Rotation: ");
-		if (ImGui::DragFloat("RotationX", &transform->mRotation.x, 0.1f, -100.0f, 100.0f))
-		{
-			renderSystem.UpdateLights();
-		}
-		if (ImGui::DragFloat("RotationY", &transform->mRotation.y, 0.1f, -100.0f, 100.0f))
-		{
-			renderSystem.UpdateLights();
-		}
-		if (ImGui::DragFloat("RotationZ", &transform->mRotation.z, 0.1f, -100.0f, 100.0f))
-		{
-			renderSystem.UpdateLights();
-		}
+	if (mRotationEntity != mSelectedEntity || mDisplayedRotation != transform->mRotation)
+	{
+		mRotationEntity = mSelectedEntity;
+		mDisplayedRotation = transform->mRotation;
+		mRotationDegrees = transform->GetEulerAngles();
+	}
 
-		ImGui::NewLine();
-		ImGui::Text("Size: ");
-		if (ImGui::DragFloat("SizeX", &transform->mSize.x, 0.1f, 0.1f, 200.0f))
-		{
-			renderSystem.UpdateLights();
-		}
-		if (ImGui::DragFloat("SizeY", &transform->mSize.y, 0.1f, 0.1f, 200.0f))
-		{
-			renderSystem.UpdateLights();
-		}
-		if (ImGui::DragFloat("SizeZ", &transform->mSize.z, 0.1f, 0.1f, 200.0f))
-		{
-			renderSystem.UpdateLights();
-		}
+	ImGui::PushID(static_cast<int>(entt::to_integral(mSelectedEntity)));
+	ImGui::SeparatorText("Transform");
+	ImGui::TextUnformatted("Position");
+	ImGui::SetNextItemWidth(-FLT_MIN);
+	bool changed = ImGui::DragFloat3("##Position", glm::value_ptr(transform->mPosition), 0.05f);
+
+	ImGui::TextUnformatted("Rotation");
+	ImGui::SetNextItemWidth(-FLT_MIN);
+	glm::vec3 rotationDegrees = mRotationDegrees;
+	bool rotationChanged = ImGui::DragFloat3("##Rotation", glm::value_ptr(rotationDegrees), 0.5f, 0.0f, 0.0f, "%.2f");
+	if (ImGui::Button("Reset rotation"))
+	{
+		rotationDegrees = glm::vec3(0.0f);
+		rotationChanged = true;
+	}
+	if (rotationChanged && std::isfinite(rotationDegrees.x) && std::isfinite(rotationDegrees.y) &&
+	    std::isfinite(rotationDegrees.z))
+	{
+		mRotationDegrees = rotationDegrees;
+		transform->SetEulerAngles(mRotationDegrees);
+		mDisplayedRotation = transform->mRotation;
+		changed = true;
+	}
+
+	ImGui::TextUnformatted("Target size");
+	ImGui::SetNextItemWidth(-FLT_MIN);
+	if (ImGui::DragFloat3("##Size", glm::value_ptr(transform->mSize), 0.05f, 0.1f, 200.0f, "%.3f",
+	                      ImGuiSliderFlags_AlwaysClamp))
+	{
+		changed = true;
+	}
+	ImGui::PopID();
+
+	if (changed)
+	{
+		renderSystem.UpdateLights();
 	}
 }
 
@@ -148,19 +151,14 @@ void EntityMenu::RenderEntitySelection()
 {
 	if (mEntityList.empty())
 	{
-		return;
-	}
-	const auto sharedWorld = mWorld.lock();
-	if (!(sharedWorld && sharedWorld->GetRegistry().valid(mSelectedEntity)))
-	{
-		mSelectedEntity = mEntityList[current_entity_selected];
+		mSelectedEntity = entt::null;
 		return;
 	}
 
-	if (ImGui::Combo("Entities", &current_entity_selected, items.data(), items.size()))
-	{
-		mSelectedEntity = mEntityList[current_entity_selected];
-	}
+	const auto selected = std::find(mEntityList.begin(), mEntityList.end(), mSelectedEntity);
+	int selectedIndex = selected == mEntityList.end() ? 0 : static_cast<int>(selected - mEntityList.begin());
+	ImGui::Combo("Entity", &selectedIndex, items.data(), items.size());
+	mSelectedEntity = mEntityList[selectedIndex];
 }
 
 void EntityMenu::QueueClick()

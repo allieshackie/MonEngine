@@ -6,8 +6,6 @@ class RenderSystem;
 class ResourceManager;
 class World;
 
-struct TransformComponent;
-
 class ObjectGUI
 {
 public:
@@ -22,7 +20,6 @@ public:
 private:
 	void _RenderModelBones(RenderSystem& renderSystem, Model& model, const ModelComponent& modelComp, int nodeIndex,
 	                       const glm::mat4 parentTransform);
-	void _ObjectTransform(TransformComponent& transform);
 
 	entt::entity mPreviousEntity = entt::entity();
 	bool mInitialized = false;

@@ -161,12 +161,3 @@ void ObjectGUI::_RenderModelBones(RenderSystem& renderSystem, Model& model, cons
 		_RenderModelBones(renderSystem, model, modelComp, child, globalTransform);
 	}
 }
-
-void ObjectGUI::_ObjectTransform(TransformComponent& transform)
-{
-	glm::vec3 euler = transform.GetEulerAngles();
-	if (ImGui::DragFloat3("Rotation", glm::value_ptr(euler), 0.5f))
-	{
-		transform.SetEulerAngles(euler);
-	}
-}

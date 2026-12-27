@@ -1,4 +1,5 @@
 #pragma once
+#include <glm/gtc/quaternion.hpp>
 #include "LLGL/Types.h"
 
 class Camera;
@@ -32,10 +33,13 @@ private:
 	glm::vec2 mMousePos = {0, 0};
 
 	// Entity Selection
-	entt::entity mSelectedEntity = entt::entity();
+	entt::entity mSelectedEntity = entt::null;
 	std::vector<entt::entity> mEntityList;
 	std::vector<const char*> items;
-	int current_entity_selected = 0;
+
+	entt::entity mRotationEntity = entt::null;
+	glm::vec3 mRotationDegrees{0.0f};
+	glm::quat mDisplayedRotation{1.0f, 0.0f, 0.0f, 0.0f};
 
 	bool mQueuedClick = false;
 
