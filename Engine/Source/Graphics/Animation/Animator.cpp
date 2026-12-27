@@ -49,7 +49,10 @@ void AnimatorSystem::_UpdateAnimation(float deltaTime, Model& model, AnimationCo
 	const auto animation = model.GetAnimation(animComp.mCurrentAnimState);
 	const auto prevAnimation = model.GetAnimation(animComp.mPrevAnimState);
 
-	mCurrentAnimationTime += deltaTime; 
+	if (animation != nullptr)
+	{
+		animComp.mCurrentAnimationTime += deltaTime;
+	}
 	if (animComp.mUpdated)
 	{
 		_ApplyBlendTime(animComp);
@@ -59,17 +62,19 @@ void AnimatorSystem::_UpdateAnimation(float deltaTime, Model& model, AnimationCo
 
 	if (animation != nullptr)
 	{
-		if (mCurrentAnimationTime < animation->mStartFrameTime || mCurrentAnimationTime > animation->mEndFrameTime)
+		if (animComp.mCurrentAnimationTime < animation->mStartFrameTime ||
+		    animComp.mCurrentAnimationTime > animation->mEndFrameTime)
 		{
-			mCurrentAnimationTime = animation->mStartFrameTime;
+			animComp.mCurrentAnimationTime = animation->mStartFrameTime;
 		}
 	}
 
 	if (prevAnimation != nullptr)
 	{
-		if (mPrevAnimationTime < prevAnimation->mStartFrameTime || mPrevAnimationTime > prevAnimation->mEndFrameTime)
+		if (animComp.mPrevAnimationTime < prevAnimation->mStartFrameTime ||
+		    animComp.mPrevAnimationTime > prevAnimation->mEndFrameTime)
 		{
-			mPrevAnimationTime = prevAnimation->mStartFrameTime;
+			animComp.mPrevAnimationTime = prevAnimation->mStartFrameTime;
 		}
 	}
 
@@ -98,7 +103,7 @@ void AnimatorSystem::_UpdateBlend(float deltaTime, AnimationComponent& animComp)
 		if (animComp.mBlendFactor >= 1.0f)
 		{
 			animComp.mPrevAnimState = -1;
-			mPrevAnimationTime = 0.0f;
+			animComp.mPrevAnimationTime = 0.0f;
 		}
 	}
 }
@@ -129,9 +134,9 @@ void AnimatorSystem::_UpdateJointHierarchy(Model& model, AnimationComponent& ani
 		if (nodeAnim != nullptr)
 		{
 			transform =
-				_InterpolatePosition(mCurrentAnimationTime, nodeAnim) *
-				_InterpolateRotation(mCurrentAnimationTime, nodeAnim) *
-				_InterpolateScale(mCurrentAnimationTime, nodeAnim);
+				_InterpolatePosition(animComp.mCurrentAnimationTime, nodeAnim) *
+				_InterpolateRotation(animComp.mCurrentAnimationTime, nodeAnim) *
+				_InterpolateScale(animComp.mCurrentAnimationTime, nodeAnim);
 		}
 
 		if (prevAnimation != nullptr)
@@ -141,9 +146,9 @@ void AnimatorSystem::_UpdateJointHierarchy(Model& model, AnimationComponent& ani
 			if (prevNodeAnim != nullptr)
 			{
 				glm::mat4 prevTransform =
-					_InterpolatePosition(mPrevAnimationTime, nodeAnim) *
-					_InterpolateRotation(mPrevAnimationTime, nodeAnim) *
-					_InterpolateScale(mPrevAnimationTime, nodeAnim);
+					_InterpolatePosition(animComp.mPrevAnimationTime, nodeAnim) *
+					_InterpolateRotation(animComp.mPrevAnimationTime, nodeAnim) *
+					_InterpolateScale(animComp.mPrevAnimationTime, nodeAnim);
 
 				transform = _InterpolateMatrices(prevTransform, transform, animComp.mBlendFactor);
 			}
@@ -290,15 +295,15 @@ const AnimNode* AnimatorSystem::GetAnimNode(const Animation* animation, int node
 	return nullptr;
 }
 
-void AnimatorSystem::_ApplyBlendTime(const AnimationComponent& animComp)
+void AnimatorSystem::_ApplyBlendTime(AnimationComponent& animComp)
 {
 	for (const auto& transition : animComp.mTransitions)
 	{
 		if (transition.mTransitionFrom == animComp.mPrevAnimState && transition.mTransitionTo == animComp.
 			mCurrentAnimState)
 		{
-			mCurrentAnimationTime = transition.mTargetedBlendTime;
-			mPrevAnimationTime = transition.mTargetedBlendTime;
+			animComp.mCurrentAnimationTime = transition.mTargetedBlendTime;
+			animComp.mPrevAnimationTime = transition.mTargetedBlendTime;
 		}
 	}
 }

@@ -40,13 +40,10 @@ private:
 	glm::mat4 _GetJointNodeTransformFromScene(Model& model, const glm::mat4 parentTransform, int nodeIndex,
 	                                          int jointNodeIndex);
 
-	void _ApplyBlendTime(const AnimationComponent& animComp);
+	void _ApplyBlendTime(AnimationComponent& animComp);
 	void _SetJointMatrixCount(Entity* entity) const;
 
 	const AnimNode* GetAnimNode(const Animation* animation, int nodeId);
-
-	float mPrevAnimationTime = 0.0f;
-	float mCurrentAnimationTime = 0.0f;
 
 	std::weak_ptr<World> mWorld;
 	ResourceManager& mResourceManager;

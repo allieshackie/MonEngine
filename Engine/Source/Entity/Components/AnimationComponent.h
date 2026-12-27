@@ -31,6 +31,8 @@ struct AnimationComponent
 	bool mUpdated = false;
 	int mPrevAnimState = -1;
 	int mCurrentAnimState = -1;
+	float mPrevAnimationTime = 0.0f;
+	float mCurrentAnimationTime = 0.0f;
 	float mBlendFactor = 1.0f;
 
 	template <class Archive>
